@@ -1,0 +1,66 @@
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+
+
+URL_JOGO_PAGO = "https://store.steampowered.com/app/1091500/"
+NOME_JOGO_PAGO = "Cyberpunk 2077"
+XPATH_SUBTOTAL = (
+    "(//*[normalize-space()='Total estimado']/following-sibling::*[1])[last()]"
+)
+
+
+def adicionar_jogo_ao_carrinho(navegador, espera):
+    navegador.get(URL_JOGO_PAGO)
+    botao_adicionar = espera.until(
+        EC.element_to_be_clickable(
+            (By.CSS_SELECTOR, ".game_area_purchase_game a[id^='btn_add_to_cart_']")
+        )
+    )
+    botao_adicionar.click()
+    espera.until(
+        EC.text_to_be_present_in_element(
+            (By.TAG_NAME, "body"), "Adicionado ao carrinho!"
+        )
+    )
+    espera.until(
+        EC.element_to_be_clickable(
+            (By.XPATH, "//a[contains(., 'Ver o meu carrinho')]")
+        )
+    ).click()
+    espera.until(EC.url_contains("/cart"))
+
+
+def test_CT10_Remocao_de_item_do_carrinho(navegador):
+    espera = WebDriverWait(navegador, 30)
+    adicionar_jogo_ao_carrinho(navegador, espera)
+
+    espera.until(
+        lambda driver: NOME_JOGO_PAGO.lower()
+        in driver.find_element(By.TAG_NAME, "body").text.lower()
+    )
+    subtotal_anterior = espera.until(
+        lambda driver: driver.find_element(By.XPATH, XPATH_SUBTOTAL).text.strip()
+    )
+    assert subtotal_anterior, "O subtotal não foi exibido antes da remoção."
+
+    botao_remover = espera.until(
+        EC.element_to_be_clickable(
+            (
+                By.XPATH,
+                "//*[@role='button' and normalize-space()='Remover']",
+            )
+        )
+    )
+    botao_remover.click()
+    espera.until(
+        EC.text_to_be_present_in_element(
+            (By.TAG_NAME, "body"), "O carrinho está vazio."
+        )
+    )
+
+    assert NOME_JOGO_PAGO not in navegador.find_element(
+        By.TAG_NAME, "body"
+    ).text
+    subtotal_atual = navegador.find_element(By.XPATH, XPATH_SUBTOTAL).text.strip()
+    assert subtotal_atual != subtotal_anterior
